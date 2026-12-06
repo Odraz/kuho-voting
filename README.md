@@ -13,6 +13,9 @@ Jednoduchá aplikace pro filmový víkend: kamarádi nominují filmy, pak hlasuj
   zařízení = stejný hráč (velikost písmen a diakritika se ignorují: „Pepa“ = „pépa“).
 - **Ročníky.** Každý rok je samostatný ročník (`editions/{rok}`) s vlastními filmy, hlasy a fází.
   Starší ročníky jsou v archivu a dají se prohlížet přes přepínač „Ročník“ v hlavičce.
+- **Archiv promítaných filmů (2015–dosud).** U každého ročníku se dá přepnout mezi „Promítané filmy“
+  (seznam + statistiky ročníku + srovnání všech ročníků) a „Hlasování“ (jen ročníky hlasované v aplikaci).
+  Odkaz na konkrétní pohled: `?rocnik=2019&zobrazit=filmy`.
 - **Fáze:** Nominace → Hlasování → Výsledky. Přepíná je admin.
 - **Admin** se přihlásí PINem v patičce („Administrace“). PIN je uložen ve Firestore v dokumentu
   `secrets/admin` (pole `pin`), který aplikace nikdy nepřečte – ověřují ho jen bezpečnostní pravidla.
@@ -65,3 +68,18 @@ npx firebase-tools deploy --only firestore:rules
 ### Ve Firebase musí být zapnuto
 
 - Authentication → Sign-in method → **Anonymous** (Google přihlášení už aplikace nepoužívá, může se vypnout).
+
+### Archiv promítaných filmů
+
+Co se kdy promítalo je v [`lib/archive/screenings.ts`](lib/archive/screenings.ts) – jen ČSFD ID filmů
+(číslo z `https://www.csfd.cz/film/<ID>-nazev/`), den a případné poznámky (jiná verze filmu, promítnuto
+jen zčásti, bonus mimo program). Názvy, délky, roky, země a hodnocení se stahují z ČSFD:
+
+```bash
+npm run sync-csfd            # zapíše lib/archive/csfd.json a vypíše statistiky každého ročníku ke kontrole
+npm run sync-csfd -- --fresh # stáhne vše znovu (např. kvůli aktuálnímu hodnocení)
+```
+
+Statistiky počítají s hlavní délkou filmu podle ČSFD (případně s promítanou verzí, např. Caligula Uncut).
+Filmy promítnuté jen zčásti se počítají celou délkou (reálně promítnutý čas je uveden v poznámce),
+bonusy mimo program se do statistik nepočítají.

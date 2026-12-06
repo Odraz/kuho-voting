@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# ČSFD page cache (scripts/sync-csfd.mjs)
+/.csfd-cache/
