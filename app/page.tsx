@@ -48,6 +48,7 @@ export default function Home() {
   const [configLoaded, setConfigLoaded] = useState(false);
   const [currentEditionId, setCurrentEditionId] = useState<string | null>(null);
   const [editions, setEditions] = useState<Edition[]>([]);
+  const [editionsLoaded, setEditionsLoaded] = useState(false);
   const [selectedYear, setSelectedYear] = useState<number | null>(() => readUrlState().year);
   const [view, setView] = useState<View | null>(() => readUrlState().view);
   const [movies, setMovies] = useState<Movie[]>([]);
@@ -80,6 +81,7 @@ export default function Home() {
     }, onError);
     const unsubEditions = onSnapshot(paths.editions(), snap => {
       setEditions(snap.docs.map(d => toEdition(d.id, d.data())).sort((a, b) => b.year - a.year));
+      setEditionsLoaded(true);
     }, onError);
     return () => { unsubConfig(); unsubEditions(); };
   }, [authUser]);
@@ -140,7 +142,12 @@ export default function Home() {
 
   if (!authUser) return <FullScreenMessage><Spinner label="Připojuji…" /></FullScreenMessage>;
 
-  if (!player) return <><LoginScreen onLogin={login} /><Toaster /></>;
+  // Login (nickname) is only needed while people nominate or vote; otherwise anyone can browse.
+  const loginRequired = Boolean(currentEdition && !currentEdition.archived && currentEdition.phase !== 'results');
+  if (!player) {
+    if (!(configLoaded && editionsLoaded) && !dataError) return <FullScreenMessage><Spinner /></FullScreenMessage>;
+    if (loginRequired) return <><LoginScreen onLogin={login} /><Toaster /></>;
+  }
 
   const isCurrent = edition?.id === currentEditionId;
   const readOnly = !edition || edition.archived || !isCurrent;
@@ -186,13 +193,15 @@ export default function Home() {
                 </div>
               </div>
             )}
-            <div className="text-right">
-              <div className="text-xs text-gray-500">Přihlášen/a jako</div>
-              <div className="font-bold text-yellow-500">{player.name}</div>
-              <button onClick={logout} className="text-xs text-gray-500 hover:text-white mt-1 inline-flex items-center gap-1 transition-colors">
-                <LogOut size={10} /> Odhlásit
-              </button>
-            </div>
+            {player && (
+              <div className="text-right">
+                <div className="text-xs text-gray-500">Přihlášen/a jako</div>
+                <div className="font-bold text-yellow-500">{player.name}</div>
+                <button onClick={logout} className="text-xs text-gray-500 hover:text-white mt-1 inline-flex items-center gap-1 transition-colors">
+                  <LogOut size={10} /> Odhlásit
+                </button>
+              </div>
+            )}
           </div>
         </header>
 
@@ -218,8 +227,8 @@ export default function Home() {
             />
           )}
           {configLoaded && activeView === 'filmy' && archive && <ArchiveView archive={archive} onSelectYear={selectYear} />}
-          {activeView === 'hlasovani' && edition && phase === 'nomination' && <NominationPhase edition={edition} player={player} movies={movies} isAdmin={isAdmin} />}
-          {activeView === 'hlasovani' && edition && phase === 'voting' && <VotingPhase edition={edition} player={player} movies={movies} ballots={ballots} />}
+          {activeView === 'hlasovani' && edition && player && phase === 'nomination' && <NominationPhase edition={edition} player={player} movies={movies} isAdmin={isAdmin} />}
+          {activeView === 'hlasovani' && edition && player && phase === 'voting' && <VotingPhase edition={edition} player={player} movies={movies} ballots={ballots} />}
           {activeView === 'hlasovani' && edition && phase === 'results' && <ResultsPhase edition={edition} movies={movies} ballots={ballots} />}
         </main>
 
